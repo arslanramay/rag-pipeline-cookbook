@@ -1,0 +1,17 @@
+ACME NOTES RELEASE NOTES
+
+Version 4.3 (October 2026)
+- Added the command palette to the desktop app.
+- Search now finds text inside PDF attachments.
+- Fixed: conflicted copies were sometimes created when nothing had changed.
+- The minimum Android version is now Android 12.
+
+Version 4.2 (August 2026)
+- Templates: save any note as a template and reuse it across the workspace.
+- Faster sync on large notebooks. The first sync of a workspace with 10,000 notes now takes about a third of the time it did.
+- Removed the legacy v1 API. Use the v2 API instead.
+
+Version 4.1 (June 2026)
+- Added hardware security keys as a second factor.
+- Guests can now comment on notebooks shared with them.
+- Exports now include attachments.

@@ -1,0 +1,28 @@
+# Postgres with pgvector for the pgvector store (rag/stores/pgvector.py).
+# Not exercised by `make test`; see "Using pgvector" in the README.
+#
+#   make db-up
+#   RAG_TEST_PGVECTOR_URL=postgresql://rag:rag@localhost:5433/rag make test
+#
+# The password is for a throwaway local database only.
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag
+      POSTGRES_DB: rag
+    ports:
+      # 5433 on the host so it does not collide with a Postgres you already run on 5432.
+      - "5433:5432"
+    volumes:
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d rag"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

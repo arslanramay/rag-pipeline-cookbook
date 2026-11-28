@@ -1,0 +1,85 @@
+{
+  "retrieval": {
+    "recall_at_1": 0.6481,
+    "recall_at_3": 0.8889,
+    "recall_at_5": 0.9259,
+    "hit_rate_at_5": 0.9259,
+    "mrr": 0.787,
+    "ndcg_at_5": 0.8131
+  },
+  "answers": {
+    "answer_rate": 0.7778,
+    "citation_accuracy": 0.7619,
+    "no_answer_accuracy": 0.6667
+  },
+  "failures": [
+    {
+      "id": "q02",
+      "problem": "refused (no_relevant_context)"
+    },
+    {
+      "id": "q02",
+      "problem": "no relevant chunk in top 5"
+    },
+    {
+      "id": "q04",
+      "problem": "cited no relevant chunk"
+    },
+    {
+      "id": "q06",
+      "problem": "cited no relevant chunk"
+    },
+    {
+      "id": "q08",
+      "problem": "refused (no_relevant_context)"
+    },
+    {
+      "id": "q09",
+      "problem": "refused (no_relevant_context)"
+    },
+    {
+      "id": "q14",
+      "problem": "refused (no_relevant_context)"
+    },
+    {
+      "id": "q21",
+      "problem": "cited no relevant chunk"
+    },
+    {
+      "id": "q23",
+      "problem": "cited no relevant chunk"
+    },
+    {
+      "id": "q25",
+      "problem": "refused (no_relevant_context)"
+    },
+    {
+      "id": "q26",
+      "problem": "cited no relevant chunk"
+    },
+    {
+      "id": "q26",
+      "problem": "no relevant chunk in top 5"
+    },
+    {
+      "id": "q27",
+      "problem": "refused (no_relevant_context)"
+    },
+    {
+      "id": "u02",
+      "problem": "answered an unanswerable question"
+    }
+  ],
+  "questions": {
+    "answerable": 27,
+    "unanswerable": 3
+  },
+  "config": {
+    "chunker": "markdown",
+    "retriever": "hybrid",
+    "top_k": 5,
+    "embedder": "hashing-v1-1024",
+    "generator": "fake-extractive-v1",
+    "relevance": "expected_chunk_ids"
+  }
+}

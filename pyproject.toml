@@ -1,0 +1,89 @@
+[project]
+name = "rag-pipeline-cookbook"
+version = "0.1.0"
+description = "Build a RAG pipeline from scratch: chunking, embeddings, hybrid search, citations, a FastAPI endpoint and retrieval evals with a quality gate."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+# Tested on 3.12.16, 3.13.18 and 3.15.2.
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.5,<3",
+    "fastapi>=0.165,<1",
+    "uvicorn>=0.55,<1",
+    "pydantic>=2.14,<3",
+    "pydantic-settings>=2.16,<3",
+    "httpx>=0.29,<1",
+    "pypdf>=7.2,<8",
+]
+
+[project.optional-dependencies]
+qdrant = ["qdrant-client>=1.20,<2"]
+pgvector = ["psycopg[binary]>=3.3,<4"]
+# Pulls in torch; only needed for SentenceTransformerEmbedder and CrossEncoderReranker.
+local-models = ["sentence-transformers>=6.3,<7"]
+dev = [
+    "qdrant-client>=1.20,<2",
+    "psycopg[binary]>=3.3,<4",
+    "pytest>=9.2,<10",
+    "pytest-cov>=7.1,<8",
+    # starlette.testclient prefers httpx2 and warns (an error under our pytest config)
+    # when it has to fall back to httpx.
+    "httpx2>=2.16,<3",
+    "ruff>=0.17,<0.18",
+    "mypy>=2.4,<3",
+]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["rag"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# FastAPI's Depends() in default arguments is the documented pattern, not a bug.
+ignore = ["B008"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["rag", "evals", "scripts", "tests"]
+
+[[tool.mypy.overrides]]
+# Optional extra; mypy must pass whether or not it is installed.
+module = ["sentence_transformers", "sentence_transformers.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[tool.pytest.ini_options]
+addopts = "--strict-markers"
+pythonpath = ["."]
+testpaths = ["tests"]
+filterwarnings = [
+    "error",
+    # qdrant-client 1.20 local mode opens a probe connection with
+    # `with sqlite3.connect(":memory:")` (local/persistence.py), which never closes it.
+    # Nothing in this project uses sqlite3, so this only hides that upstream leak.
+    # Python 3.15 and 3.13 word the message differently; "." stands in for a colon.
+    "ignore:Exception ignored while finalizing database connection:pytest.PytestUnraisableExceptionWarning",
+    "ignore:Exception ignored in. <sqlite3.Connection:pytest.PytestUnraisableExceptionWarning",
+]
+markers = [
+    "integration: needs external infrastructure (Postgres with pgvector); skipped when absent",
+]
+
+[tool.coverage.run]
+source = ["rag", "evals", "scripts"]
+branch = true
+
+[tool.coverage.report]
+# Set just under the measured figure; raise it as coverage grows, never lower it.
+fail_under = 95
+show_missing = true
+skip_covered = true
