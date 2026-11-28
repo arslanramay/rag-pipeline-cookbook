@@ -1,12 +1,12 @@
-# rag-pipeline-cookbook
+# RAG Pipeline Cookbook: Build Retrieval-Augmented Generation from Scratch in Python
 
 How to build a RAG (retrieval-augmented generation) pipeline from scratch, written the way a backend engineer would: small Python modules with tests, a FastAPI endpoint, Postgres and Qdrant adapters, retrieval metrics, and a quality gate that fails the build when answers get worse.
 
 It runs offline by default, with a deterministic embedder and a stand-in generator, so you can clone it, run every stage and read the tests in a few minutes. Point it at Ollama or any OpenAI-compatible server when you want real models.
 
-It is a reference, not a framework. Each technique is one short file you can read in a sitting and lift into your own service.
+It is a reference, not a framework. Each technique is one short file you can read in a sitting and lift into your own service. It is for backend engineers building a RAG pipeline in Python, with PostgreSQL and pgvector, Qdrant or plain numpy as the vector store.
 
-## What it answers
+## What questions does this cookbook answer?
 
 - How do I split documents into chunks, and which chunking strategy works best?
 - Do I need a vector database, or is numpy enough?
@@ -16,6 +16,7 @@ It is a reference, not a framework. Each technique is one short file you can rea
 
 ## Contents
 
+- [What questions does this cookbook answer?](#what-questions-does-this-cookbook-answer)
 - [Quick start](#quick-start)
 - [The pipeline](#the-pipeline)
 - [Techniques and what they measured](#techniques-and-what-they-measured)
@@ -27,6 +28,7 @@ It is a reference, not a framework. Each technique is one short file you can rea
 - [FAQ](#faq)
 - [What this does not cover](#what-this-does-not-cover)
 - [Roadmap](#roadmap)
+- [Related repositories](#related-repositories)
 - [License](#license)
 
 ## Quick start
@@ -75,7 +77,7 @@ curl -s localhost:8181/ask -H "Content-Type: application/json" \
 
 A refusal has `"answered": false` and a `reason`: `no_relevant_context`, `model_declined` or `uncited`. `GET /healthz` reports the number of indexed chunks, and interactive docs are at `http://127.0.0.1:8181/docs`.
 
-The bundled corpus in [corpus/](corpus/) is documentation for **Acme Notes**, a fictional note-taking product, so every answer can be checked against the text.
+The bundled corpus in [corpus/billing.md](corpus/billing.md) and the other files in `corpus/` are documentation for **Acme Notes**, a fictional note-taking product, so every answer can be checked against the text.
 
 ## The pipeline
 
@@ -140,7 +142,7 @@ The default pipeline (heading-aware chunks, hybrid retrieval, `min_support` 0.5)
 | [rag/loaders.py](rag/loaders.py) | Markdown, text and PDF loading |
 | [rag/chunking.py](rag/chunking.py) | The four chunkers |
 | [rag/embeddings.py](rag/embeddings.py) | Hashing, OpenAI-compatible and sentence-transformers embedders |
-| [rag/stores/](rag/stores/) | In-memory numpy, Qdrant and pgvector stores |
+| [rag/stores/base.py](rag/stores/base.py), [memory.py](rag/stores/memory.py), [qdrant.py](rag/stores/qdrant.py), [pgvector.py](rag/stores/pgvector.py) | In-memory numpy, Qdrant and pgvector stores |
 | [rag/keyword.py](rag/keyword.py) | BM25 |
 | [rag/retrieval.py](rag/retrieval.py) | Dense, sparse and hybrid retrievers, RRF, query rewriting, reranker |
 | [rag/generation.py](rag/generation.py) | Prompt building, citation checks, fake and OpenAI-compatible generators |
@@ -148,10 +150,10 @@ The default pipeline (heading-aware chunks, hybrid retrieval, `min_support` 0.5)
 | [rag/api.py](rag/api.py) | FastAPI: `POST /ask`, `GET /healthz` |
 | [rag/config.py](rag/config.py), [rag/factory.py](rag/factory.py) | Settings from the environment and the one place that wires implementations together |
 | [rag/prompts/answer.md](rag/prompts/answer.md) | The system prompt, versioned with the code |
-| [evals/](evals/) | Golden set, metrics, quality gate, comparison |
-| [scripts/](scripts/) | `show_chunks` (how each chunker splits a file) and `ask` |
-| [corpus/](corpus/) | The bundled documents |
-| [results/](results/) | Measured comparison and gate output, with date and versions |
+| [evals/golden.jsonl](evals/golden.jsonl), [evals/run.py](evals/run.py), [evals/compare.py](evals/compare.py) | Golden set, metrics, quality gate, comparison |
+| [scripts/show_chunks.py](scripts/show_chunks.py), [scripts/ask.py](scripts/ask.py) | `show_chunks` (how each chunker splits a file) and `ask` |
+| [corpus/billing.md](corpus/billing.md) and the other files in `corpus/` | The bundled documents |
+| [results/comparison.md](results/comparison.md), [results/comparison.json](results/comparison.json), [results/eval-default.json](results/eval-default.json) | Measured comparison and gate output, with date and versions |
 
 ## Using real models
 
@@ -167,7 +169,7 @@ RAG_CHAT_MODEL=<a chat model tag, e.g. name:size>
 
 For a hosted OpenAI-compatible API, set `RAG_EMBEDDING_BASE_URL`, `RAG_CHAT_BASE_URL` and the two `..._API_KEY` settings. For local models without a server, `pip install -e ".[local-models]"` and set `RAG_EMBEDDER=sentence_transformers`; the same extra enables `RAG_RERANKER=cross_encoder`.
 
-Then run `make eval` and `make compare` and compare the numbers with the committed ones in [results/](results/).
+Then run `make eval` and `make compare` and compare the numbers with the committed ones in [results/comparison.md](results/comparison.md).
 
 > [!NOTE]
 > The model adapters are tested against mocked HTTP servers and stub models, which pins the requests they send and how they read replies. They have not been run against a live model in this repository. Before relying on them, run `make ask` with your settings and read the answer and its citations.
@@ -222,15 +224,19 @@ Checked on Python 3.12.16, 3.13.18 and 3.15.2: tests, mypy, ruff and the quality
 
 ## FAQ
 
-### What is the best chunk size for RAG?
+### What is a RAG pipeline?
+
+A RAG (retrieval-augmented generation) pipeline looks up the passages of your documents that relate to a question and gives only those to a language model, which writes an answer from them. Here the steps are: load and chunk the files, embed the chunks, store them, search with BM25 and embeddings, merge the rankings, check there is enough support, generate an answer with numbered sources, and validate the citations. The [pipeline diagram](#the-pipeline) shows each stage.
+
+### What chunking strategy should I use for RAG?
 
 There is no universal answer, but there is a shape. Very small chunks lose context and rank worse: on this corpus, 200-character fixed chunks reached recall@1 0.481 against 0.648 at 400. Big chunks find more evidence but make the model read much more: 1600-character chunks reached recall@5 1.000 while sending more than three times the text of 400-character ones. Start by splitting on your documents' own structure (headings, paragraphs), cap sections somewhere around 500 to 1,200 characters, and measure with `make compare` on your own golden set. See [Ingestion and chunking](docs/01-ingestion-and-chunking.md).
 
-### Do I need a vector database?
+### Do I need a vector database, or is PostgreSQL with pgvector enough?
 
 Not to start. An exact search over a numpy matrix handles tens of thousands of chunks in one process. Move to pgvector when you need the index to persist, be shared between processes, or be filtered by tenant or permission alongside your other data. Move to a dedicated vector database such as Qdrant at millions of vectors or for heavy filtering. All three are behind the same interface here, so switching is one setting. See [Storage](docs/03-storage.md).
 
-### What is hybrid search?
+### What is hybrid search in RAG?
 
 Running keyword search (BM25) and embedding search side by side and merging their rankings, here with reciprocal rank fusion. BM25 catches exact terms such as error codes and product names that embeddings blur; embeddings catch paraphrases that keywords miss. On this corpus, hybrid put more of the needed evidence in the top 5 than either method alone for most chunkers, but BM25 alone was better at rank 1. See [Retrieval](docs/04-retrieval.md).
 
@@ -264,6 +270,14 @@ Check these in order, using the retrieved chunks that `make ask` and `/ask` retu
 - Committed comparison results with a pinned local embedding model next to the offline ones.
 - Model-graded faithfulness checks with a written rubric.
 - Measured reranking with a small cross-encoder.
+
+## Related repositories
+
+- [llm-evals-and-guardrails-guide](https://github.com/arslanramay/llm-evals-and-guardrails-guide) — go here for more on evaluating RAG and defending it against prompt injection
+- [production-ai-backend](https://github.com/arslanramay/production-ai-backend) — go here for the FastAPI service concerns this repo leaves out: API keys, rate limits, idempotency and retries
+- [mcp-server-cookbook](https://github.com/arslanramay/mcp-server-cookbook) — go here to expose a retrieval tool to AI clients over the Model Context Protocol
+- [ai-agent-frameworks-compared](https://github.com/arslanramay/ai-agent-frameworks-compared) — go here to choose a framework when an agent needs to call a search tool
+- [ai-engineering-toolkit](https://github.com/arslanramay/ai-engineering-toolkit) — go here for a wider list of RAG, vector database and LLM tools
 
 ## License
 
